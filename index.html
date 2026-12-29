@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>더 뉴 싼타페 전국 전시차 찾기</title>
+<meta name="description" content="더 뉴 싼타페 전국 전시장별 외장 색상·트림·파워트레인 전시 현황을 한눈에 보고 네이버 지도·카카오맵으로 바로 찾아보세요.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root {
+  --ground: #F6F7F9;
+  --card: #FFFFFF;
+  --fill: #F1F3F5;
+  --fill-hover: #E8EBEF;
+  --text: #111214;
+  --quiet: #5F656E;
+  --faint: #8C939D;
+  --key: #111214;
+  --on-key: #FFFFFF;
+  --green: #147A4B;
+  --green-bg: #E7F5EE;
+  --blue: #1D5FCC;
+  --blue-bg: #EAF1FC;
+  --amber: #9A5B00;
+  --amber-bg: #FDF3E1;
+  --swatch-ring: rgba(17,18,20,0.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #101114;
+    --card: #1B1D22;
+    --fill: rgba(255,255,255,0.08);
+    --fill-hover: rgba(255,255,255,0.13);
+    --text: #F4F5F7;
+    --quiet: #B0B5C0;
+    --faint: #7E8490;
+    --key: #F4F5F7;
+    --on-key: #111214;
+    --green: #58C894;
+    --green-bg: rgba(88,200,148,0.15);
+    --blue: #79AFFF;
+    --blue-bg: rgba(121,175,255,0.15);
+    --amber: #F5B951;
+    --amber-bg: rgba(245,185,81,0.15);
+    --swatch-ring: rgba(255,255,255,0.22);
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+button, a { font-family: inherit; }
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+}
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 2px 14px;
+}
+.header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.header .sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--quiet);
+  line-height: 1.45;
+}
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+@media (min-width: 840px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .map-col {
+    position: sticky;
+    top: 16px;
+  }
+}
+.card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 16px;
+  min-width: 0;
+}
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.section-meta {
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+/* Color grid */
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 500px) {
+  .color-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.color-chip {
+  appearance: none;
+  border: 0;
+  background: var(--fill);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 10px 11px;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms ease-out, background 120ms ease-out;
+}
+.color-chip:active { transform: scale(0.97); }
+.color-chip.active {
+  background: var(--key);
+  color: var(--on-key);
+}
+.color-chip.active .c-count {
+  color: var(--on-key);
+  opacity: 0.78;
+}
+.color-chip.active .c-tag {
+  background: rgba(128,128,128,0.28);
+  color: var(--on-key);
+}
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px var(--swatch-ring);
+  position: relative;
+}
+.swatch.all {
+  background: conic-gradient(#EFECE6 0 22%, #676C70 22% 45%, #45544E 45% 68%, #B79F82 68% 84%, #1A1C1E 84% 100%);
+}
+.swatch.matte::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-linear-gradient(45deg, rgba(255,255,255,0.18) 0 2px, transparent 2px 4px);
+}
+.c-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.c-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.c-count {
+  font-size: 12px;
+  color: var(--quiet);
+  line-height: 1.2;
+}
+.c-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+/* Map panel */
+.map-frame-wrap {
+  width: 100%;
+  height: 240px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--fill);
+  margin-bottom: 12px;
+}
+.map-frame-wrap iframe {
+  width: 100%;
+  height: 240px;
+  border: 0;
+  display: block;
+}
+.selected-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.selected-name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.selected-addr {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--quiet);
+  line-height: 1.4;
+}
+.dist-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.pill-stat {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+}
+.selected-cars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.mini-car {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.mini-car.match {
+  background: var(--green-bg);
+}
+.mini-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px var(--swatch-ring);
+}
+.mini-car-text {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.mini-car-text strong { font-weight: 600; }
+.mini-car-meta {
+  display: block;
+  font-size: 12px;
+  color: var(--quiet);
+}
+.action-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.action-btn {
+  text-decoration: none;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 8px;
+  transition: transform 120ms ease-out;
+}
+.action-btn:active { transform: scale(0.97); }
+.action-btn.primary {
+  background: var(--key);
+  color: var(--on-key);
+}
+.map-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--faint);
+  line-height: 1.4;
+}
+
+/* Filters */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.pill-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.pill-row::-webkit-scrollbar { display: none; }
+.pill {
+  appearance: none;
+  border: 0;
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 120ms ease-out, background 120ms ease-out;
+}
+.pill:active { transform: scale(0.96); }
+.pill.active {
+  background: var(--key);
+  color: var(--on-key);
+  font-weight: 600;
+}
+
+/* Branch list */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.branch-row {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  background: var(--fill);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 13px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: transform 120ms ease-out, background 120ms ease-out;
+}
+.branch-row:active { transform: scale(0.985); }
+.branch-row.selected {
+  box-shadow: inset 0 0 0 2px var(--key);
+  background: var(--card);
+}
+.br-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.br-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.br-dist {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.br-addr {
+  font-size: 12px;
+  color: var(--quiet);
+  line-height: 1.35;
+}
+.br-cars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.br-car-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.br-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px var(--swatch-ring);
+}
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--quiet);
+}
+.badge.hev {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.badge.gas {
+  background: var(--blue-bg);
+  color: var(--blue);
+}
+.badge.multi {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+.bm-btn {
+  appearance: none;
+  border: 0;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--quiet);
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms ease-out;
+}
+.bm-btn:active { transform: scale(0.94); }
+.bm-btn.saved {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+.empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--quiet);
+  line-height: 1.5;
+}
+.footer {
+  margin-top: 16px;
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+  font-size: 12px;
+  color: var(--faint);
+  line-height: 1.45;
+}
+.refresh-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+</style>
+
+<style>
+.leaflet-container {
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif !important;
+  background: var(--fill) !important;
+}
+.map-frame-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--fill);
+  margin-bottom: 14px;
+}
+#leafletMap {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+.map-fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.action-btn.naver {
+  background: #03C75A;
+  color: #FFFFFF;
+}
+.action-btn.kakao {
+  background: #FEE500;
+  color: #191919;
+}
+.loc-btn {
+  appearance: none;
+  border: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--blue-bg);
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.loc-btn.active {
+  background: var(--blue);
+  color: #FFFFFF;
+}
+.loc-status {
+  font-size: 12px;
+  color: var(--quiet);
+  margin-top: -4px;
+}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <h1>더 뉴 싼타페 전시차</h1>
+    <p class="sub" id="summarySub">현대자동차 공식 홈페이지 2026-12-25 기준 · 가솔린 55대 + 하이브리드 42대 (전국 83곳)</p>
+  </header>
+
+  <main class="layout">
+    <div class="map-col">
+      <section class="card" id="mapCard" aria-label="선택된 전시장 지도">
+        <div class="map-frame-wrap">
+          <div id="leafletMap" role="application" aria-label="전시장 위치 지도"></div>
+          <div class="map-fallback" id="mapFallback">
+            <strong>지도를 불러오지 못했어요</strong>
+            <span>아래 네이버 지도 또는 카카오맵 버튼으로 바로 확인해 보세요.</span>
+          </div>
+        </div>
+        <div class="selected-top">
+          <div>
+            <h2 class="selected-name" id="selName">전시장</h2>
+            <p class="selected-addr" id="selAddr"></p>
+          </div>
+          <button type="button" class="bm-btn" id="bmBtn" aria-label="관심 지점 저장">☆</button>
+        </div>
+        <div class="dist-row" id="selDist"></div>
+        <div class="selected-cars" id="selCars"></div>
+        <div class="action-row">
+          <a class="action-btn naver" id="linkNaver" href="#" target="_blank" rel="noopener noreferrer">네이버 지도</a>
+          <a class="action-btn kakao" id="linkKakao" href="#" target="_blank" rel="noopener noreferrer">카카오맵</a>
+          <a class="action-btn" id="linkTel" href="#">전화</a>
+        </div>
+        <p class="map-note">아래 목록에서 전시장을 누르면 지도 핀이 바로 이동해요.</p>
+      </section>
+    </div>
+
+    <div class="list-col">
+      <section class="card" style="margin-bottom:14px;">
+        <div class="section-head">
+          <h2 class="section-title">외장 색상 선택</h2>
+          <span class="section-meta" id="colorMeta">가솔린·하이브리드 통합</span>
+        </div>
+        <div class="color-grid" id="colorGrid"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2 class="section-title" id="listTitle">전시장 목록</h2>
+          <span class="section-meta" id="listCount"></span>
+        </div>
+        <div class="controls">
+          <div class="pill-row" id="sortRow" aria-label="정렬 기준"></div>
+          <p class="loc-status" id="locStatus" hidden></p>
+          <div class="pill-row" id="regionRow" aria-label="지역 필터"></div>
+          <div class="pill-row" id="pwRow" aria-label="파워트레인 필터"></div>
+        </div>
+        <div class="list" id="branchList"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>현대자동차 공식 홈페이지 전시차량 조회 (2026-12-25 기준) · 실제 전시 여부와 컬러는 방문 전 전화 확인을 권장해요.</span>
+  </footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const DATA = {"colors":{"WW2":{"name":"크리미 화이트 펄","short":"화이트 펄","hex":"#EFECE6","matte":false,"extra":"+10만","order":1},"WWM":{"name":"크리미 화이트 매트","short":"화이트 매트","hex":"#E5E3DD","matte":true,"extra":"+30만","order":2},"QGP":{"name":"퀀텀 실버 펄","short":"퀀텀 실버","hex":"#A8AEB4","matte":false,"extra":"","order":3},"PE2":{"name":"에코트로닉 그레이 펄","short":"에코 그레이 펄","hex":"#5C6166","matte":false,"extra":"","order":4},"NET":{"name":"에코트로닉 그레이 매트","short":"에코 그레이 매트","hex":"#676C70","matte":true,"extra":"+30만","order":5},"STG":{"name":"머드스톤 그레이 메탈릭","short":"머드스톤 그레이","hex":"#5A534B","matte":false,"extra":"","order":6},"GPA":{"name":"아가베 그린 메탈릭","short":"아가베 그린","hex":"#45544E","matte":false,"extra":"","order":7},"SSB":{"name":"바하 샌드","short":"바하 샌드","hex":"#B79F82","matte":false,"extra":"","order":8},"A2B":{"name":"어비스 블랙 펄","short":"어비스 블랙","hex":"#1A1C1E","matte":false,"extra":"","order":9}},"cars":[{"id":"R14_MX10_WW2_M","agencyCode":"R14","name":"광교 지점","type":"지점","region":"경기","addr":"경기도 수원시 영통구 광교로 146","tel":"031-215-7600","lat":37.292953,"lng":127.048535,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"E23_MX09_WW2_H","agencyCode":"E23","name":"광명 지점","type":"지점","region":"경기","addr":"경기도 광명시 오리로 902 금산빌딩 1,4층 현대자동차 광명지점","tel":"02-2688-3834","lat":37.477284,"lng":126.862869,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"DE28002_MX10_SSB_M","agencyCode":"DE28002","name":"군포용호 대리점","type":"대리점","region":"경기","addr":"경기도 군포시 용호1로 1번길 23 (당동)","tel":"031-397-1001","lat":37.340896,"lng":126.937462,"pw":"HEV","colorCode":"SSB","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"E50_MX10_WW2_M","agencyCode":"E50","name":"다산 지점","type":"지점","region":"경기","addr":"경기도 남양주시 다산중앙로123번길 22-30 헤리움그랑비스타 2차 1F(전시장), 2F(사무실)","tel":"031-592-4488","lat":37.625494,"lng":127.152105,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"7인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 7인승"},{"id":"R29_MX09_A2B_M","agencyCode":"R29","name":"동탄 지점","type":"지점","region":"경기","addr":"경기도 화성시 메타폴리스로 53 스타프라자B/D 5층","tel":"031-8003-4900","lat":37.202217,"lng":127.07319,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙/아가베 그린 투톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"DE50005_MX09_QGP_M","agencyCode":"DE50005","name":"마석 대리점","type":"대리점","region":"경기","addr":"경기도 남양주시 화도읍 경춘로 1872  (화도읍)","tel":"031-515-0080","lat":37.652766,"lng":127.296235,"pw":"GAS","colorCode":"QGP","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"E79_MX09_A2B_H","agencyCode":"E79","name":"부천센트럴 지점","type":"지점","region":"경기","addr":"경기도 부천시 소사구 경인로 82 부천센트럴지점","tel":"032-345-6686","lat":37.483575,"lng":126.764284,"pw":"GAS","colorCode":"A2B","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/아가베 그린 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"E79_MX09_PE2_C","agencyCode":"E79","name":"부천센트럴 지점","type":"지점","region":"경기","addr":"경기도 부천시 소사구 경인로 82 부천센트럴지점","tel":"032-345-6686","lat":37.483575,"lng":126.764284,"pw":"GAS","colorCode":"PE2","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"E79_MX09_WW2_H","agencyCode":"E79","name":"부천센트럴 지점","type":"지점","region":"경기","addr":"경기도 부천시 소사구 경인로 82 부천센트럴지점","tel":"032-345-6686","lat":37.483575,"lng":126.764284,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"E79_MX10_STG_M","agencyCode":"E79","name":"부천센트럴 지점","type":"지점","region":"경기","addr":"경기도 부천시 소사구 경인로 82 부천센트럴지점","tel":"032-345-6686","lat":37.483575,"lng":126.764284,"pw":"HEV","colorCode":"STG","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"E74_MX09_GPA_H","agencyCode":"E74","name":"분당 지점","type":"지점","region":"경기","addr":"경기도 성남시 분당구 대왕판교로 304 1층, 3층","tel":"031-702-8000","lat":37.370842,"lng":127.102208,"pw":"GAS","colorCode":"GPA","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"DE74008_MX10_GPA_H","agencyCode":"DE74008","name":"분당금곡 대리점","type":"대리점","region":"경기","addr":"경기도 성남시 분당구 대왕판교로 111","tel":"031-605-8577","lat":37.353472,"lng":127.10116,"pw":"HEV","colorCode":"GPA","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"E90_MX10_WW2_H","agencyCode":"E90","name":"상동 지점","type":"지점","region":"경기","addr":"경기도 부천시 원미구 길주로 63 스타팰리스2차 1.2층 현대자동차 상동지점","tel":"032-322-3800","lat":37.506503,"lng":126.749422,"pw":"HEV","colorCode":"WW2","trim":"캘리그래피","seats":"7인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 7인승"},{"id":"DE20004_MX09_PE2_C","agencyCode":"DE20004","name":"석수 대리점","type":"대리점","region":"경기","addr":"경기도 안양시 만안구 안양로 491","tel":"031-474-0123","lat":37.41321,"lng":126.909015,"pw":"GAS","colorCode":"PE2","trim":"익스클루시브","seats":"7인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 7인승"},{"id":"E58_MX10_NET_M","agencyCode":"E58","name":"성남 지점","type":"지점","region":"경기","addr":"경기도 성남시 중원구 둔촌대로 232 (하대원동 147)","tel":"031-741-2220","lat":37.427864,"lng":127.143817,"pw":"HEV","colorCode":"NET","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"E11_MX10_WW2_M","agencyCode":"E11","name":"수원 지점","type":"지점","region":"경기","addr":"경기도 수원시 영통구 중부대로447번길 9 성민프라자 1,3층","tel":"031-206-0511","lat":37.269582,"lng":127.063958,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"E12_MX09_A2B_M","agencyCode":"E12","name":"수원서부 지점","type":"지점","region":"경기","addr":"경기도 수원시 권선구 수인로 271 2층 현대자동차 수원서부지점","tel":"031-245-9990","lat":37.281682,"lng":126.972658,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"E43_MX09_WW2_H","agencyCode":"E43","name":"수원영통 지점","type":"지점","region":"경기","addr":"경기도 수원시 영통구 영통로214번길 64 덕우빌딩 1,4층","tel":"031-206-9800","lat":37.246353,"lng":127.060842,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"R18_MX09_A2B_M","agencyCode":"R18","name":"수지 지점","type":"지점","region":"경기","addr":"경기도 용인시 수지구 포은대로 458 (풍덕천동)","tel":"031-262-7001","lat":37.32264,"lng":127.100559,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"DR18004_MX09_WW2_H","agencyCode":"DR18004","name":"수지상현 대리점","type":"대리점","region":"경기","addr":"경기도 용인시 수지구 수지로 98  상현골프클럽 제가동 2층","tel":"031-893-5900","lat":37.311017,"lng":127.077217,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"R25_MX10_PE2_M","agencyCode":"R25","name":"시화 지점","type":"지점","region":"경기","addr":"경기도 시흥시 마유로 308 현대자동차 (시화골프연습장 1층)","tel":"031-431-6060","lat":37.343915,"lng":126.733811,"pw":"HEV","colorCode":"PE2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"E27_MX09_WW2_H","agencyCode":"E27","name":"안산 지점","type":"지점","region":"경기","addr":"경기도 안산시 단원구 광덕대로 181 1층, 5층","tel":"031-482-2446","lat":37.312804,"lng":126.829294,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"E91_MX09_GPA_C","agencyCode":"E91","name":"양주 지점","type":"지점","region":"경기","addr":"경기도 양주시 부흥로 2207 현대자동차 양주지점","tel":"031-861-0400","lat":37.809076,"lng":127.09857,"pw":"GAS","colorCode":"GPA","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"E17_MX09_QGP_C","agencyCode":"E17","name":"오산 지점","type":"지점","region":"경기","addr":"경기도 오산시 경기대로 617 현대자동차","tel":"031-372-2511","lat":37.176786,"lng":127.058596,"pw":"GAS","colorCode":"QGP","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"E15_MX10_PE2_M","agencyCode":"E15","name":"용인 지점","type":"지점","region":"경기","addr":"경기도 용인시 처인구 삼가로 6 (삼가동)","tel":"031-335-1212","lat":37.243924,"lng":127.166805,"pw":"HEV","colorCode":"PE2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"B12_MX09_WW2_H","agencyCode":"B12","name":"운정 지점","type":"지점","region":"경기","addr":"경기도 파주시 경의로 1090 삼융타워 1, 10층","tel":"031-8071-2727","lat":37.714509,"lng":126.76006,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/아가베 그린 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"C08_MX09_WW2_H","agencyCode":"C08","name":"위례 지점","type":"지점","region":"경기","addr":"경기도 성남시 수정구 위례광장로 328 1층, 4층(409호)","tel":"031-759-6790","lat":37.47134,"lng":127.142776,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"E32_MX09_GPA_H","agencyCode":"E32","name":"이천 지점","type":"지점","region":"경기","addr":"경기도 이천시 경충대로 2664 현대 모터프라자","tel":"031-633-2268","lat":37.276556,"lng":127.437208,"pw":"GAS","colorCode":"GPA","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"DE42005_MX09_QGP_C","agencyCode":"DE42005","name":"인창 대리점","type":"대리점","region":"경기","addr":"경기도 구리시 동구릉로 145","tel":"031-555-0011","lat":37.611628,"lng":127.13749,"pw":"GAS","colorCode":"QGP","trim":"익스클루시브","seats":"7인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 7인승"},{"id":"E55_MX09_WW2_H","agencyCode":"E55","name":"일산 지점","type":"지점","region":"경기","addr":"경기도 고양시 일산동구 백마로 494 현대모터프라자 4층","tel":"031-904-4141","lat":37.66221,"lng":126.803142,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"E92_MX09_SSB_M","agencyCode":"E92","name":"판교 지점","type":"지점","region":"경기","addr":"경기도 성남시 분당구 대왕판교로606번길 41 현대자동차 판교지점(1층,9층)","tel":"031-8017-0711","lat":37.396481,"lng":127.111931,"pw":"GAS","colorCode":"SSB","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운(XRT전용)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"E13_MX10_WWM_M","agencyCode":"E13","name":"평택 지점","type":"지점","region":"경기","addr":"경기도 평택시 서동대로 3696","tel":"031-655-6668","lat":36.988855,"lng":127.119414,"pw":"HEV","colorCode":"WWM","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"E33_MX10_WW2_H","agencyCode":"E33","name":"하남미사 지점","type":"지점","region":"경기","addr":"경기도 하남시 조정대로 240 1,2층","tel":"031-791-9410","lat":37.559082,"lng":127.202554,"pw":"HEV","colorCode":"WW2","trim":"캘리그래피","seats":"7인승","drive":"2WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 7인승"},{"id":"B39_MX09_A2B_H","agencyCode":"B39","name":"강남대로 지점","type":"지점","region":"서울","addr":"서울특별시 강남구 강남대로 292 현대자동차(주) 강남대로지점  전시장","tel":"02-3461-1990","lat":37.489397,"lng":127.032205,"pw":"GAS","colorCode":"A2B","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"B44_MX10_STG_M","agencyCode":"B44","name":"강남청담 지점","type":"지점","region":"서울","addr":"서울특별시 강남구 삼성로 648 1층, 현대자동차(주)","tel":"02-558-2811","lat":37.518008,"lng":127.051025,"pw":"HEV","colorCode":"STG","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"DB38002_MX09_SSB_M","agencyCode":"DB38002","name":"고척 대리점","type":"대리점","region":"서울","addr":"서울특별시 구로구 중앙로 37 105호,107호(고척동, 풍정빌딩)","tel":"02-6735-9300","lat":37.501161,"lng":126.863053,"pw":"GAS","colorCode":"SSB","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"DB78005_MX10_SSB_M","agencyCode":"DB78005","name":"답십리 대리점","type":"대리점","region":"서울","addr":"서울특별시 동대문구 천호대로 281","tel":"02-2242-1581","lat":37.567576,"lng":127.052209,"pw":"HEV","colorCode":"SSB","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"X67_MX09_A2B_M","agencyCode":"X67","name":"도봉중부 지점","type":"지점","region":"서울","addr":"서울특별시 도봉구 방학로 76 현대자동차 도봉중부지점 1층,3층","tel":"02-3492-5400","lat":37.663304,"lng":127.04426,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"DX12002_MX09_WW2_H","agencyCode":"DX12002","name":"마들 대리점","type":"대리점","region":"서울","addr":"서울특별시 노원구 동일로 1615 (상계동)","tel":"02-951-5511","lat":37.672608,"lng":127.055331,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/아가베 그린 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"B15_MX10_PE2_M","agencyCode":"B15","name":"북부 지점","type":"지점","region":"서울","addr":"서울특별시 강북구 도봉로 135 1,2층","tel":"02-981-9161","lat":37.620836,"lng":127.028002,"pw":"HEV","colorCode":"PE2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"B01_MX10_SSB_H","agencyCode":"B01","name":"서대문중앙 지점","type":"지점","region":"서울","addr":"서울특별시 서대문구 통일로 135 충정빌딩 11층","tel":"02-722-7111","lat":37.566428,"lng":126.965458,"pw":"HEV","colorCode":"SSB","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"DB39003_MX09_PE2_H","agencyCode":"DB39003","name":"서울 대리점","type":"대리점","region":"서울","addr":"서울특별시 서초구 매헌로 16 하이브랜드 1층","tel":"02-597-7682","lat":37.463831,"lng":127.037422,"pw":"GAS","colorCode":"PE2","trim":"캘리그래피","seats":"7인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 7인승"},{"id":"B57_MX09_WW2_M","agencyCode":"B57","name":"서초남부 지점","type":"지점","region":"서울","addr":"서울특별시 서초구 반포대로 58 1층 현대자동차 서초남부지점","tel":"02-554-5303","lat":37.485952,"lng":127.011561,"pw":"GAS","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"4WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 4WD 오토 H-Pick 5인승"},{"id":"B03_MX09_PE2_C","agencyCode":"B03","name":"종로 지점","type":"지점","region":"서울","addr":"서울특별시 중구 청계천로 100 시그니쳐 타워 서관 14층 현대자동차 종로지점","tel":"02-6020-2020","lat":37.567473,"lng":126.988113,"pw":"GAS","colorCode":"PE2","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"DB13007_MX10_WWM_H","agencyCode":"DB13007","name":"효창 대리점","type":"대리점","region":"서울","addr":"서울특별시 용산구 효창원로 158 사무실 5층","tel":"02-790-5454","lat":37.542086,"lng":126.962328,"pw":"HEV","colorCode":"WWM","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"S16_MX09_WW2_H","agencyCode":"S16","name":"거제 지점","type":"지점","region":"영남","addr":"경상남도 거제시 거제중앙로 1792 현대자동차","tel":"055-636-0570","lat":34.878987,"lng":128.628206,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"N21_MX10_WW2_M","agencyCode":"N21","name":"경주 지점","type":"지점","region":"영남","addr":"경상북도 경주시 강변로 642 현대자동차 경주지점","tel":"054-777-7570","lat":35.877835,"lng":129.216106,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"DP16004_MX10_WW2_M","agencyCode":"DP16004","name":"광안 대리점","type":"대리점","region":"영남","addr":"부산광역시 수영구 광남로 97-1 (광안동)","tel":"051-752-8201","lat":35.150848,"lng":129.114628,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"N56_MX09_SSB_M","agencyCode":"N56","name":"구미동부 지점","type":"지점","region":"영남","addr":"경상북도 구미시 산호대로25길 4-4 현대자동차 구미동부지점","tel":"054-454-7881","lat":36.137216,"lng":128.416234,"pw":"GAS","colorCode":"SSB","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운(XRT전용)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"N56_MX09_WW2_M","agencyCode":"N56","name":"구미동부 지점","type":"지점","region":"영남","addr":"경상북도 구미시 산호대로25길 4-4 현대자동차 구미동부지점","tel":"054-454-7881","lat":36.137216,"lng":128.416234,"pw":"GAS","colorCode":"WW2","trim":"H-Pick","seats":"7인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 7인승"},{"id":"N56_MX10_PE2_C","agencyCode":"N56","name":"구미동부 지점","type":"지점","region":"영남","addr":"경상북도 구미시 산호대로25길 4-4 현대자동차 구미동부지점","tel":"054-454-7881","lat":36.137216,"lng":128.416234,"pw":"HEV","colorCode":"PE2","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 익스클루시브 5인승"},{"id":"DN56003_MX09_PE2_H","agencyCode":"DN56003","name":"금오 대리점","type":"대리점","region":"영남","addr":"경상북도 구미시 새마을로 200-1 (사곡동)","tel":"054-452-0066","lat":36.102972,"lng":128.358367,"pw":"GAS","colorCode":"PE2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"P18_MX09_A2B_M","agencyCode":"P18","name":"금정 지점","type":"지점","region":"영남","addr":"부산광역시 금정구 중앙대로 1883 현대빌딩 2층","tel":"051-514-7077","lat":35.252467,"lng":129.090932,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"P23_MX09_A2B_H","agencyCode":"P23","name":"동래 지점","type":"지점","region":"영남","addr":"부산광역시 동래구 중앙대로 1309","tel":"051-505-8201","lat":35.204093,"lng":129.077572,"pw":"GAS","colorCode":"A2B","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/아가베 그린 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"P23_MX09_PE2_C","agencyCode":"P23","name":"동래 지점","type":"지점","region":"영남","addr":"부산광역시 동래구 중앙대로 1309","tel":"051-505-8201","lat":35.204093,"lng":129.077572,"pw":"GAS","colorCode":"PE2","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"P23_MX09_WW2_H","agencyCode":"P23","name":"동래 지점","type":"지점","region":"영남","addr":"부산광역시 동래구 중앙대로 1309","tel":"051-505-8201","lat":35.204093,"lng":129.077572,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"P23_MX09_WWM_H","agencyCode":"P23","name":"동래 지점","type":"지점","region":"영남","addr":"부산광역시 동래구 중앙대로 1309","tel":"051-505-8201","lat":35.204093,"lng":129.077572,"pw":"GAS","colorCode":"WWM","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"P23_MX10_NET_H","agencyCode":"P23","name":"동래 지점","type":"지점","region":"영남","addr":"부산광역시 동래구 중앙대로 1309","tel":"051-505-8201","lat":35.204093,"lng":129.077572,"pw":"HEV","colorCode":"NET","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"P23_MX10_QGP_H","agencyCode":"P23","name":"동래 지점","type":"지점","region":"영남","addr":"부산광역시 동래구 중앙대로 1309","tel":"051-505-8201","lat":35.204093,"lng":129.077572,"pw":"HEV","colorCode":"QGP","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"M48_MX09_A2B_M","agencyCode":"M48","name":"성서센트럴 지점","type":"지점","region":"영남","addr":"대구광역시 달서구 달구벌대로 1599 .3층","tel":"053-565-4200","lat":35.852078,"lng":128.541313,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운(XRT전용)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"M48_MX09_GPA_M","agencyCode":"M48","name":"성서센트럴 지점","type":"지점","region":"영남","addr":"대구광역시 달서구 달구벌대로 1599 .3층","tel":"053-565-4200","lat":35.852078,"lng":128.541313,"pw":"GAS","colorCode":"GPA","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"M48_MX10_QGP_M","agencyCode":"M48","name":"성서센트럴 지점","type":"지점","region":"영남","addr":"대구광역시 달서구 달구벌대로 1599 .3층","tel":"053-565-4200","lat":35.852078,"lng":128.541313,"pw":"HEV","colorCode":"QGP","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"DP23011_MX10_WW2_H","agencyCode":"DP23011","name":"연제 대리점","type":"대리점","region":"영남","addr":"부산광역시 연제구 연수로 163 B 101호(연산동)","tel":"051-867-8350","lat":35.174586,"lng":129.088714,"pw":"HEV","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"4WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 Hybrid 하이브리드 4WD 오토 캘리그래피 5인승"},{"id":"DS31003_MX10_A2B_M","agencyCode":"DS31003","name":"우정 대리점","type":"대리점","region":"영남","addr":"울산광역시 중구 명륜로 131 1층","tel":"052-243-4444","lat":35.560851,"lng":129.317025,"pw":"HEV","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"S63_MX09_A2B_M","agencyCode":"S63","name":"울산북부 지점","type":"지점","region":"영남","addr":"울산광역시 북구 진장유통로 45","tel":"052-293-5900","lat":35.574895,"lng":129.356179,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 5인승"},{"id":"S37_MX10_WW2_M","agencyCode":"S37","name":"울산센트럴 지점","type":"지점","region":"영남","addr":"울산광역시 남구 삼산로 321 (삼산동 1563-11)","tel":"052-265-3500","lat":35.540212,"lng":129.342191,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"DP28004_MX10_WW2_M","agencyCode":"DP28004","name":"정관 대리점","type":"대리점","region":"영남","addr":"부산광역시 기장군 정관읍 정관로 615 2층(동광빌딩) 사무실","tel":"051-728-7988","lat":35.320039,"lng":129.180911,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"S21_MX09_QGP_C","agencyCode":"S21","name":"진주중부 지점","type":"지점","region":"영남","addr":"경상남도 진주시 진양호로 509","tel":"055-745-6900","lat":35.192315,"lng":128.081177,"pw":"GAS","colorCode":"QGP","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"DN15005_MX10_WW2_M","agencyCode":"DN15005","name":"포항양학 대리점","type":"대리점","region":"영남","addr":"경상북도 포항시 북구 새천년대로 566 용흥동","tel":"054-272-8855","lat":36.02461,"lng":129.352842,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"N15_MX09_PE2_H","agencyCode":"N15","name":"포항영일대 지점","type":"지점","region":"영남","addr":"경상북도 포항시 북구 새천년대로 1230","tel":"054-232-4566","lat":36.073009,"lng":129.38223,"pw":"GAS","colorCode":"PE2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"DN15006_MX09_PE2_H","agencyCode":"DN15006","name":"포항중앙 대리점","type":"대리점","region":"영남","addr":"경상북도 포항시 북구 중앙로 438 1층","tel":"054-249-2491","lat":36.051125,"lng":129.362223,"pw":"GAS","colorCode":"PE2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"D44_MX09_A2B_M","agencyCode":"D44","name":"삼산 지점","type":"지점","region":"인천","addr":"인천광역시 부평구 장제로 329 (삼산동 273-3)","tel":"032-529-0011","lat":37.515161,"lng":126.731692,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"7인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 7인승"},{"id":"D20_MX10_GPA_H","agencyCode":"D20","name":"송도센트럴 지점","type":"지점","region":"인천","addr":"인천광역시 연수구 아트센터대로168번길 100 한라웨스턴파크 E동 3층 현대자동차","tel":"032-864-7374","lat":37.406039,"lng":126.628963,"pw":"HEV","colorCode":"GPA","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"D20_MX10_NET_M","agencyCode":"D20","name":"송도센트럴 지점","type":"지점","region":"인천","addr":"인천광역시 연수구 아트센터대로168번길 100 한라웨스턴파크 E동 3층 현대자동차","tel":"032-864-7374","lat":37.406039,"lng":126.628963,"pw":"HEV","colorCode":"NET","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"D20_MX10_WWM_H","agencyCode":"D20","name":"송도센트럴 지점","type":"지점","region":"인천","addr":"인천광역시 연수구 아트센터대로168번길 100 한라웨스턴파크 E동 3층 현대자동차","tel":"032-864-7374","lat":37.406039,"lng":126.628963,"pw":"HEV","colorCode":"WWM","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"DD18003_MX10_WW2_H","agencyCode":"DD18003","name":"운연 대리점","type":"대리점","region":"인천","addr":"인천광역시 남동구 서창방산로158번길 2 1층 전시장 2층 사무실","tel":"032-259-8989","lat":37.427142,"lng":126.759772,"pw":"HEV","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(블랙잉크)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"DD41005_MX09_A2B_M","agencyCode":"DD41005","name":"인주 대리점","type":"대리점","region":"인천","addr":"인천광역시 미추홀구 인주대로 438 1층","tel":"032-438-9900","lat":37.450745,"lng":126.685384,"pw":"GAS","colorCode":"A2B","trim":"H-Pick","seats":"7인승","drive":"2WD","interior":"브라운","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 H-Pick 7인승"},{"id":"D18_MX10_WW2_M","agencyCode":"D18","name":"인천논현 지점","type":"지점","region":"인천","addr":"인천광역시 남동구 앵고개로 936 1-2층","tel":"032-464-0011","lat":37.402094,"lng":126.734551,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"DI20001_MX10_PE2_M","agencyCode":"DI20001","name":"대덕 대리점","type":"대리점","region":"충청","addr":"대전광역시 유성구 엑스포로446번길 6 (문지동)","tel":"042-863-7711","lat":36.395828,"lng":127.405206,"pw":"HEV","colorCode":"PE2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"I11_MX09_WW2_H","agencyCode":"I11","name":"대전 지점","type":"지점","region":"충청","addr":"대전광역시 동구 동서대로 1644  (성남동 503-2) 현대자동차 2층 대전지점","tel":"042-624-6301","lat":36.347345,"lng":127.432796,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"I12_MX10_WW2_H","agencyCode":"I12","name":"대전반석 지점","type":"지점","region":"충청","addr":"대전광역시 유성구 북유성대로316번길 33 (반석동)","tel":"042-255-8891","lat":36.394154,"lng":127.313827,"pw":"HEV","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"I33_MX09_WW2_H","agencyCode":"I33","name":"서산 지점","type":"지점","region":"충청","addr":"충청남도 서산시 중앙로 221","tel":"041-666-0511","lat":36.770615,"lng":126.471771,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"I28_MX09_SSB_C","agencyCode":"I28","name":"천안북부 지점","type":"지점","region":"충청","addr":"충청남도 천안시 서북구 두정중7길 2-3 (현대빌딩) 현대자동차 천안북부지점","tel":"041-573-3100","lat":36.834012,"lng":127.138473,"pw":"GAS","colorCode":"SSB","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"G27_MX09_WW2_H","agencyCode":"G27","name":"청주서부 지점","type":"지점","region":"충청","addr":"충청북도 청주시 서원구 2순환로 1452 3층","tel":"043-266-4322","lat":36.60934,"lng":127.44286,"pw":"GAS","colorCode":"WW2","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"DF22001_MX10_WW2_M","agencyCode":"DF22001","name":"강릉동부 대리점","type":"대리점","region":"호남·강원","addr":"강원특별자치도 강릉시 경강로 2375","tel":"033-645-0111","lat":37.771075,"lng":128.920155,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"7인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 7인승"},{"id":"DJ21002_MX10_WW2_M","agencyCode":"DJ21002","name":"군산중앙 대리점","type":"대리점","region":"호남·강원","addr":"전북특별자치도 군산시 번영로 93 (경장동, 현대빌딩)","tel":"063-445-0111","lat":35.969631,"lng":126.731472,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"DJ47002_MX10_WWM_H","agencyCode":"DJ47002","name":"남전주 대리점","type":"대리점","region":"호남·강원","addr":"전북특별자치도 전주시 완산구 쑥고개로 378","tel":"063-224-8888","lat":35.803701,"lng":127.106412,"pw":"HEV","colorCode":"WWM","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"DJ12002_MX10_STG_H","agencyCode":"DJ12002","name":"동전주 대리점","type":"대리점","region":"호남·강원","addr":"전북특별자치도 전주시 덕진구 동부대로 586 (산정동) 1층","tel":"063-242-5111","lat":35.842879,"lng":127.16669,"pw":"HEV","colorCode":"STG","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 캘리그래피 5인승"},{"id":"DJ23002_MX09_PE2_C","agencyCode":"DJ23002","name":"신익산 대리점","type":"대리점","region":"호남·강원","addr":"전북특별자치도 익산시 무왕로 1161 (어양동)","tel":"063-855-1900","lat":35.959408,"lng":126.985683,"pw":"GAS","colorCode":"PE2","trim":"익스클루시브","seats":"5인승","drive":"4WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 4WD 오토 익스클루시브 5인승"},{"id":"F16_MX09_STG_C","agencyCode":"F16","name":"원주남부 지점","type":"지점","region":"호남·강원","addr":"강원특별자치도 원주시 서원대로 474 현대자동차 원주남부지점","tel":"033-742-5678","lat":37.32637,"lng":127.955766,"pw":"GAS","colorCode":"STG","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"머드 그레이","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"J47_MX09_WW2_C","agencyCode":"J47","name":"전주남부 지점","type":"지점","region":"호남·강원","addr":"전북특별자치도 전주시 완산구 모악로 4665 현대자동차","tel":"063-224-7111","lat":35.786193,"lng":127.129288,"pw":"GAS","colorCode":"WW2","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"J12_MX10_WW2_M","agencyCode":"J12","name":"전주서부 지점","type":"지점","region":"호남·강원","addr":"전북특별자치도 전주시 완산구 효자로 22 현대차동차 전주서부지점","tel":"063-246-5111","lat":35.820117,"lng":127.088382,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"J41_MX09_A2B_H","agencyCode":"J41","name":"전주에코시티 지점","type":"지점","region":"호남·강원","addr":"전북특별자치도 전주시 덕진구 과학로 16 현대자동차 1층","tel":"063-252-5111","lat":35.871643,"lng":127.122368,"pw":"GAS","colorCode":"A2B","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙모노톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"J13_MX10_WW2_M","agencyCode":"J13","name":"정읍 지점","type":"지점","region":"호남·강원","addr":"전북특별자치도 정읍시 천변로 446","tel":"063-533-5211","lat":35.550849,"lng":126.871701,"pw":"HEV","colorCode":"WW2","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"},{"id":"T14_MX09_PE2_C","agencyCode":"T14","name":"제주연북로 지점","type":"지점","region":"호남·강원","addr":"제주특별자치도 제주시 연북로 454 (도남동 270-2)","tel":"064-756-5461","lat":33.480887,"lng":126.529705,"pw":"GAS","colorCode":"PE2","trim":"익스클루시브","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 익스클루시브 5인승"},{"id":"DF11005_MX09_WWM_H","agencyCode":"DF11005","name":"춘천남부 대리점","type":"대리점","region":"호남·강원","addr":"강원특별자치도 춘천시 영서로 2129 (퇴계동)","tel":"033-264-2600","lat":37.857091,"lng":127.735233,"pw":"GAS","colorCode":"WWM","trim":"캘리그래피","seats":"5인승","drive":"2WD","interior":"블랙/인레이 소일 브라운 투톤(캘리그래피)","model":"더 뉴 싼타페 가솔린 2.5T 2WD 오토 캘리그래피 5인승"},{"id":"DJ41003_MX10_A2B_M","agencyCode":"DJ41003","name":"호남제일 대리점","type":"대리점","region":"호남·강원","addr":"전북특별자치도 전주시 덕진구 기린대로 869 현대자동차","tel":"063-278-0111","lat":35.861256,"lng":127.0891,"pw":"HEV","colorCode":"A2B","trim":"H-Pick","seats":"5인승","drive":"2WD","interior":"블랙원톤","model":"더 뉴 싼타페 Hybrid 하이브리드 2WD 오토 H-Pick 5인승"}],"updated":"2026-12-25"};
+
+const COLORS = DATA.colors;
+const CARS = DATA.cars;
+
+const ALL_BY_AGENCY = {};
+for (const c of CARS) {
+  if (!ALL_BY_AGENCY[c.agencyCode]) ALL_BY_AGENCY[c.agencyCode] = [];
+  ALL_BY_AGENCY[c.agencyCode].push(c);
+}
+
+const REGIONS = ['전체', '서울', '경기', '인천', '충청', '영남', '호남·강원', '관심'];
+const PWS = [
+  { key: 'ALL', label: '전체' },
+  { key: 'GAS', label: '가솔린' },
+  { key: 'HEV', label: '하이브리드' }
+];
+const SORTS = [
+  { key: 'NAME', label: '가나다순' },
+  { key: 'COUNT', label: '전시 많은 순' },
+  { key: 'NEAR', label: '내 위치 가까운 순' }
+];
+
+function lsGet(k, d) {
+  try { const v = localStorage.getItem(k); return v !== null ? v : d; } catch { return d; }
+}
+function lsSet(k, v) {
+  try { localStorage.setItem(k, v); } catch {}
+}
+
+let userPos = null;
+let state = {
+  color: lsGet('sf_pub_color', 'ALL'),
+  region: lsGet('sf_pub_region', '전체'),
+  pw: lsGet('sf_pub_pw', 'ALL'),
+  sort: lsGet('sf_pub_sort', 'NAME'),
+  selectedAgency: lsGet('sf_pub_agency', '')
+};
+
+if (state.sort === 'NEAR') state.sort = 'NAME';
+
+function isBookmarked(agencyCode) {
+  return lsGet('sf_pub_bm_' + agencyCode, '0') === '1';
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+let leafletMap = null;
+let leafletMarker = null;
+let lastLatLngKey = '';
+
+function initMap(lat, lng, label) {
+  const fallback = document.getElementById('mapFallback');
+  if (typeof L === 'undefined') {
+    fallback.style.display = 'flex';
+    return;
+  }
+  if (!leafletMap) {
+    leafletMap = L.map('leafletMap', {
+      zoomControl: true,
+      scrollWheelZoom: false
+    }).setView([lat, lng], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(leafletMap);
+    leafletMarker = L.marker([lat, lng]).addTo(leafletMap).bindPopup(label);
+    lastLatLngKey = `${lat},${lng}`;
+  } else {
+    const key = `${lat},${lng}`;
+    if (key !== lastLatLngKey) {
+      lastLatLngKey = key;
+      leafletMap.setView([lat, lng], 15, { animate: true });
+      leafletMarker.setLatLng([lat, lng]).setPopupContent(label);
+    }
+  }
+}
+
+function getFilteredBranches() {
+  const matched = CARS.filter(c => {
+    if (state.color !== 'ALL' && c.colorCode !== state.color) return false;
+    if (state.pw !== 'ALL' && c.pw !== state.pw) return false;
+    if (state.region === '관심' && !isBookmarked(c.agencyCode)) return false;
+    if (state.region !== '전체' && state.region !== '관심' && c.region !== state.region) return false;
+    return true;
+  });
+
+  const map = {};
+  for (const c of matched) {
+    if (!map[c.agencyCode]) {
+      const distKm = userPos ? haversineKm(userPos.lat, userPos.lng, c.lat, c.lng) : null;
+      map[c.agencyCode] = {
+        agencyCode: c.agencyCode,
+        name: c.name,
+        type: c.type,
+        region: c.region,
+        addr: c.addr,
+        tel: c.tel,
+        lat: c.lat,
+        lng: c.lng,
+        distKm,
+        matchedCars: [],
+        allCars: ALL_BY_AGENCY[c.agencyCode] || []
+      };
+    }
+    map[c.agencyCode].matchedCars.push(c);
+  }
+
+  const list = Object.values(map);
+  if (state.sort === 'NEAR' && userPos) {
+    list.sort((a, b) => (a.distKm ?? 9999) - (b.distKm ?? 9999));
+  } else if (state.sort === 'COUNT') {
+    list.sort((a, b) => (b.allCars.length - a.allCars.length) || a.name.localeCompare(b.name, 'ko'));
+  } else {
+    list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  }
+  return list;
+}
+
+function setLocStatus(msg) {
+  const el = document.getElementById('locStatus');
+  if (!msg) {
+    el.hidden = true;
+    el.textContent = '';
+  } else {
+    el.hidden = false;
+    el.textContent = msg;
+  }
+}
+
+function requestLocationAndSort() {
+  if (!navigator.geolocation) {
+    setLocStatus('이 브라우저에서는 위치 기능을 지원하지 않아요.');
+    return;
+  }
+  setLocStatus('현재 위치를 확인하는 중...');
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      state.sort = 'NEAR';
+      setLocStatus('현재 위치 기준 직선거리 순으로 정렬했어요.');
+      renderAll();
+    },
+    () => {
+      setLocStatus('위치 권한을 허용하지 않아 가나다순으로 표시해요.');
+      state.sort = 'NAME';
+      renderAll();
+    },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+  );
+}
+
+function buildNaverUrl(target) {
+  const area = target.addr.split(' ').slice(0, 2).join(' ');
+  const q = encodeURIComponent(`현대자동차 ${target.name} ${area}`);
+  return `https://map.naver.com/p/search/${q}`;
+}
+
+function buildKakaoUrl(target) {
+  const safeName = (`현대자동차 ${target.name}`).replace(/,/g, ' ');
+  return `https://map.kakao.com/link/map/${encodeURIComponent(safeName)},${Number(target.lat).toFixed(6)},${Number(target.lng).toFixed(6)}`;
+}
+
+function renderColors() {
+  const grid = document.getElementById('colorGrid');
+  const counts = { ALL: 0 };
+  for (const code of Object.keys(COLORS)) counts[code] = 0;
+  for (const c of CARS) {
+    if (state.pw !== 'ALL' && c.pw !== state.pw) continue;
+    counts.ALL++;
+    counts[c.colorCode] = (counts[c.colorCode] || 0) + 1;
+  }
+
+  const ordered = Object.entries(COLORS).sort((a, b) => a[1].order - b[1].order);
+  const parts = [];
+  parts.push(
+    `<button type="button" class="color-chip ${state.color==='ALL'?'active':''}" data-color="ALL">` +
+    `<span class="swatch all"></span>` +
+    `<span class="c-info"><span class="c-name">전체 색상</span><span class="c-count">${counts.ALL}대</span></span>` +
+    `</button>`
+  );
+  for (const [code, meta] of ordered) {
+    const matteTag = meta.matte ? `<span class="c-tag">매트</span>` : '';
+    const n = counts[code] || 0;
+    parts.push(
+      `<button type="button" class="color-chip ${state.color===code?'active':''}" data-color="${code}">` +
+      `<span class="swatch ${meta.matte?'matte':''}" style="background:${meta.hex}"></span>` +
+      `<span class="c-info"><span class="c-name">${meta.short}${matteTag}</span><span class="c-count">${n}대${meta.extra ? ' · ' + meta.extra : ''}</span></span>` +
+      `</button>`
+    );
+  }
+  grid.innerHTML = parts.join('');
+  grid.querySelectorAll('.color-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.color = btn.dataset.color;
+      lsSet('sf_pub_color', state.color);
+      const branches = getFilteredBranches();
+      if (branches.length && !branches.some(b => b.agencyCode === state.selectedAgency)) {
+        state.selectedAgency = branches[0].agencyCode;
+        lsSet('sf_pub_agency', state.selectedAgency);
+      }
+      renderAll();
+    });
+  });
+}
+
+function renderPills() {
+  const sortRow = document.getElementById('sortRow');
+  sortRow.innerHTML = SORTS.map(s =>
+    `<button type="button" class="pill ${state.sort===s.key?'active':''}" data-sort="${s.key}">${s.label}</button>`
+  ).join('');
+  sortRow.querySelectorAll('.pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.sort;
+      if (k === 'NEAR') {
+        if (userPos) {
+          state.sort = 'NEAR';
+          setLocStatus('현재 위치 기준 직선거리 순으로 정렬했어요.');
+          renderAll();
+        } else {
+          requestLocationAndSort();
+        }
+      } else {
+        state.sort = k;
+        lsSet('sf_pub_sort', k);
+        setLocStatus('');
+        renderAll();
+      }
+    });
+  });
+
+  const regionRow = document.getElementById('regionRow');
+  regionRow.innerHTML = REGIONS.map(r =>
+    `<button type="button" class="pill ${state.region===r?'active':''}" data-region="${r}">${r}</button>`
+  ).join('');
+  regionRow.querySelectorAll('.pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.region = btn.dataset.region;
+      lsSet('sf_pub_region', state.region);
+      const branches = getFilteredBranches();
+      if (branches.length && !branches.some(b => b.agencyCode === state.selectedAgency)) {
+        state.selectedAgency = branches[0].agencyCode;
+        lsSet('sf_pub_agency', state.selectedAgency);
+      }
+      renderAll();
+    });
+  });
+
+  const pwRow = document.getElementById('pwRow');
+  pwRow.innerHTML = PWS.map(p =>
+    `<button type="button" class="pill ${state.pw===p.key?'active':''}" data-pw="${p.key}">${p.label}</button>`
+  ).join('');
+  pwRow.querySelectorAll('.pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.pw = btn.dataset.pw;
+      lsSet('sf_pub_pw', state.pw);
+      const branches = getFilteredBranches();
+      if (branches.length && !branches.some(b => b.agencyCode === state.selectedAgency)) {
+        state.selectedAgency = branches[0].agencyCode;
+        lsSet('sf_pub_agency', state.selectedAgency);
+      }
+      renderAll();
+    });
+  });
+}
+
+function renderSelected(branches) {
+  let target = branches.find(b => b.agencyCode === state.selectedAgency);
+  if (!target && branches.length) {
+    target = branches[0];
+    state.selectedAgency = target.agencyCode;
+  }
+  if (!target) {
+    const fallbackCars = ALL_BY_AGENCY[state.selectedAgency] || CARS.slice(0, 1);
+    const c = fallbackCars[0];
+    target = {
+      agencyCode: c.agencyCode, name: c.name, type: c.type, region: c.region,
+      addr: c.addr, tel: c.tel, lat: c.lat, lng: c.lng,
+      distKm: userPos ? haversineKm(userPos.lat, userPos.lng, c.lat, c.lng) : null,
+      matchedCars: [], allCars: fallbackCars
+    };
+  }
+
+  initMap(target.lat, target.lng, `현대자동차 ${target.name}`);
+  document.getElementById('selName').textContent = target.name;
+  document.getElementById('selAddr').textContent = target.addr;
+
+  const bmBtn = document.getElementById('bmBtn');
+  const saved = isBookmarked(target.agencyCode);
+  bmBtn.textContent = saved ? '★' : '☆';
+  bmBtn.classList.toggle('saved', saved);
+  bmBtn.onclick = () => {
+    lsSet('sf_pub_bm_' + target.agencyCode, isBookmarked(target.agencyCode) ? '0' : '1');
+    renderAll();
+  };
+
+  const statPills = [];
+  statPills.push(`<span class="pill-stat">${target.region}</span>`);
+  if (target.distKm !== null) {
+    statPills.push(`<span class="pill-stat">내 위치에서 ${target.distKm.toFixed(1)}km</span>`);
+  }
+  statPills.push(`<span class="pill-stat">전시 ${target.allCars.length}대</span>`);
+  document.getElementById('selDist').innerHTML = statPills.join('');
+
+  document.getElementById('selCars').innerHTML = target.allCars.map(c => {
+    const cm = COLORS[c.colorCode] || { name: c.colorCode, hex: '#888' };
+    const isMatch = state.color !== 'ALL' && c.colorCode === state.color;
+    const pwLabel = c.pw === 'HEV' ? '하이브리드' : '가솔린 2.5T';
+    return `<div class="mini-car ${isMatch?'match':''}">` +
+      `<span class="mini-swatch" style="background:${cm.hex}"></span>` +
+      `<span class="mini-car-text"><strong>${cm.name}</strong>` +
+      `<span class="mini-car-meta">${pwLabel} · ${c.trim} · ${c.seats}${c.drive ? ' ' + c.drive : ''} · 내장 ${c.interior}</span>` +
+      `</span></div>`;
+  }).join('');
+
+  document.getElementById('linkNaver').href = buildNaverUrl(target);
+  document.getElementById('linkKakao').href = buildKakaoUrl(target);
+
+  const telBtn = document.getElementById('linkTel');
+  if (target.tel) {
+    telBtn.href = `tel:${target.tel.replace(/[^0-9]/g, '')}`;
+    telBtn.textContent = target.tel;
+  } else {
+    telBtn.href = '#';
+    telBtn.textContent = '전화 없음';
+  }
+}
+
+function renderList(branches) {
+  const titleEl = document.getElementById('listTitle');
+  const countEl = document.getElementById('listCount');
+  const colorName = state.color === 'ALL' ? '전체 색상' : (COLORS[state.color]?.name || state.color);
+  titleEl.textContent = colorName;
+  const totalCars = branches.reduce((s, b) => s + b.matchedCars.length, 0);
+  countEl.textContent = `${branches.length}곳 · ${totalCars}대`;
+
+  const list = document.getElementById('branchList');
+  if (!branches.length) {
+    list.innerHTML = `<div class="empty">선택한 조건에 맞는 전시차가 없어요.<br>지역이나 파워트레인 필터를 '전체'로 바꿔 보세요.</div>`;
+    return;
+  }
+
+  list.innerHTML = branches.map(b => {
+    const selected = b.agencyCode === state.selectedAgency;
+    const distLabel = b.distKm !== null ? `${b.distKm.toFixed(1)}km` : b.region;
+    const multiBadge = b.allCars.length > 1 ? `<span class="badge multi">총 ${b.allCars.length}대 전시</span>` : '';
+    const bmMark = isBookmarked(b.agencyCode) ? `<span class="badge multi">★</span>` : '';
+    const carLines = b.matchedCars.map(c => {
+      const cm = COLORS[c.colorCode] || { name: c.colorCode, hex: '#888' };
+      const pwBadge = c.pw === 'HEV' ? `<span class="badge hev">HEV</span>` : `<span class="badge gas">가솔린</span>`;
+      return `<div class="br-car-line">` +
+        `<span class="br-swatch" style="background:${cm.hex}"></span>` +
+        `${pwBadge}<span>${cm.name} · ${c.trim} ${c.seats}</span>` +
+        `</div>`;
+    }).join('');
+    return `<button type="button" class="branch-row ${selected?'selected':''}" data-agency="${b.agencyCode}">` +
+      `<div class="br-head"><span class="br-title">${b.name}${multiBadge}${bmMark}</span><span class="br-dist">${distLabel}</span></div>` +
+      `<div class="br-cars">${carLines}</div>` +
+      `<div class="br-addr">${b.addr}</div>` +
+      `</button>`;
+  }).join('');
+
+  list.querySelectorAll('.branch-row').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.selectedAgency = btn.dataset.agency;
+      lsSet('sf_pub_agency', state.selectedAgency);
+      const bs = getFilteredBranches();
+      renderSelected(bs);
+      list.querySelectorAll('.branch-row').forEach(el => {
+        el.classList.toggle('selected', el.dataset.agency === state.selectedAgency);
+      });
+      if (window.innerWidth < 840) {
+        document.getElementById('mapCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+}
+
+function renderAll() {
+  const branches = getFilteredBranches();
+  renderColors();
+  renderPills();
+  renderSelected(branches);
+  renderList(branches);
+}
+
+renderAll();
+</script>
+</body>
+</html>
